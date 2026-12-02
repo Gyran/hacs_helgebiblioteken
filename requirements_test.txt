@@ -1,3 +1,4 @@
+-r requirements.txt
 # Test environment (.venv-test). This package pins its own HA version, which can
 # lag the newest release; that is why tests have their own venv.
 pytest-homeassistant-custom-component==0.13.375

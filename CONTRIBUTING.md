@@ -16,7 +16,7 @@ Pull requests are the best way to propose changes to the codebase.
 1. Fork the repo and create your branch from `main`.
 2. If you've changed something, update the documentation.
 3. Make sure your code lints (using `scripts/lint`).
-4. Test you contribution.
+4. Test your contribution with `scripts/test`.
 5. Issue that pull request!
 
 ## Any contributions you make will be under the MIT Software License
@@ -44,9 +44,11 @@ People *love* thorough bug reports. I'm not even kidding.
 
 ## Use a Consistent Coding Style
 
-Use [black](https://github.com/ambv/black) to make sure the code follows the style.
+Run `scripts/lint` (ruff format + check) to make sure the code follows the style; `scripts/lint --check` is what CI runs.
 
 ## Test your code modification
+
+Run `scripts/setup` once (needs [uv](https://docs.astral.sh/uv/)), then `scripts/develop` starts Home Assistant on http://localhost:8123 using `./config`, and `scripts/test` runs the tests.
 
 This custom component is based on the [integration blueprint template](https://github.com/ludeeus/integration_blueprint).
 

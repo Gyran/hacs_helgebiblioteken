@@ -22,6 +22,7 @@ A Home Assistant custom integration for HelGe-biblioteken that allows you to tra
 - Reauthentication flow and downloadable diagnostics for bug reports
 - Automatic updates every hour
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 Requires Home Assistant 2026.11 or newer.
@@ -39,6 +40,8 @@ If it is not listed yet, add it from its link: in **Settings → Marketplace**, 
 1. Download the latest release
 2. Copy the `custom_components/helgebiblioteken` folder to your Home Assistant `custom_components` directory
 3. Restart Home Assistant
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
@@ -171,7 +174,21 @@ They are generated from the **official** HelGe assets on Axiell’s CDN (square 
 
 To **re-download and resize** after upstream changes:
 
-`python3 -m pip install -r scripts/requirements-brand.txt` then `python3 scripts/generate_brand_images.py`
+`uv pip install --python .venv-ha/bin/python -r scripts/requirements-brand.txt` then `.venv-ha/bin/python scripts/generate_brand_images.py`
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+
+```bash
+scripts/setup         # create .venv-ha (Home Assistant + ruff)
+scripts/develop       # run Home Assistant on http://localhost:8123 with ./config
+scripts/lint          # format and fix in place
+scripts/lint --check  # read-only, same as CI
+scripts/test          # pytest in its own .venv-test
+```
+
+Releases: `bin/release X.Y.Z` opens a release PR that bumps the manifest; after merging, `bin/release --tag X.Y.Z` tags main (tags have no `v`) and the Release workflow publishes it.
 
 ## License
 
