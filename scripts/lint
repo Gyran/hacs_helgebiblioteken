@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-
-set -e
-
+# scripts/lint          formats and fixes files in place
+# scripts/lint --check  read-only, same checks as CI
+set -euo pipefail
 cd "$(dirname "$0")/.."
-
-ruff format .
-ruff check . --fix
+[[ -d .venv-ha ]] || { echo "Run scripts/setup first." >&2; exit 1; }
+if [[ "${1:-}" == "--check" ]]; then
+  .venv-ha/bin/ruff format . --check
+  .venv-ha/bin/ruff check .
+else
+  .venv-ha/bin/ruff format .
+  .venv-ha/bin/ruff check . --fix
+fi

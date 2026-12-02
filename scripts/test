@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Tests run in their own venv (see templates/README.md for why).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+command -v uv >/dev/null || { echo "Install uv first: brew install uv" >&2; exit 1; }
+[[ -d .venv-test ]] || uv venv .venv-test --python 3.14
+uv pip install --python .venv-test/bin/python --quiet --requirement requirements_test.txt
+exec .venv-test/bin/python -m pytest "$@"
