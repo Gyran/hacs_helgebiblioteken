@@ -1,7 +1,7 @@
 # Changelog
 
 Release notes for each version are also published on the
-[GitHub releases page](https://github.com/gyran/hacs_helgebiblioteken/releases).
+[GitHub releases page](https://github.com/Gyran/hacs_helgebiblioteken/releases).
 
 ## 0.7.2
 

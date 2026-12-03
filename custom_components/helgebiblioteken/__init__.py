@@ -2,7 +2,7 @@
 Custom integration to integrate helgebiblioteken with Home Assistant.
 
 For more details about this integration, please refer to
-https://github.com/gyran/hacs_helgebiblioteken
+https://github.com/Gyran/hacs_helgebiblioteken
 """
 
 from __future__ import annotations

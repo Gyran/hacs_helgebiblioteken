@@ -3,10 +3,9 @@
 ![Helgebiblioteken logo](custom_components/helgebiblioteken/brand/logo.png)
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
-[![Release](https://img.shields.io/github/v/release/gyran/hacs_helgebiblioteken)](https://github.com/gyran/hacs_helgebiblioteken/releases)
-[![Lint](https://github.com/gyran/hacs_helgebiblioteken/actions/workflows/lint.yml/badge.svg)](https://github.com/gyran/hacs_helgebiblioteken/actions/workflows/lint.yml)
-[![Validate](https://github.com/gyran/hacs_helgebiblioteken/actions/workflows/validate.yml/badge.svg)](https://github.com/gyran/hacs_helgebiblioteken/actions/workflows/validate.yml)
-[![License: MIT](https://img.shields.io/github/license/gyran/hacs_helgebiblioteken)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Gyran/hacs_helgebiblioteken)](https://github.com/Gyran/hacs_helgebiblioteken/releases)
+[![Validate](https://github.com/Gyran/hacs_helgebiblioteken/actions/workflows/validate.yml/badge.svg)](https://github.com/Gyran/hacs_helgebiblioteken/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/github/license/Gyran/hacs_helgebiblioteken)](LICENSE)
 
 A Home Assistant custom integration for HelGe-biblioteken that allows you to track your library loans, reservations, and due dates.
 
@@ -33,7 +32,7 @@ Requires Home Assistant 2026.11 or newer.
 2. Search for "Helgebiblioteken" and install it
 3. Restart Home Assistant
 
-If it is not listed yet, add it from its link: in **Settings → Marketplace**, select **Add from link** (upper right), enter `gyran/hacs_helgebiblioteken`, select **Add**, then open it in the list and install it. The Marketplace asks you to connect GitHub the first time you add a repository this way.
+If it is not listed yet, add it from its link: in **Settings → Marketplace**, select **Add from link** (upper right), enter `Gyran/hacs_helgebiblioteken`, select **Add**, then open it in the list and install it. The Marketplace asks you to connect GitHub the first time you add a repository this way.
 
 ### Manual Installation
 
@@ -163,8 +162,8 @@ automation:
 
 ## Support
 
-- [Issue Tracker](https://github.com/gyran/hacs_helgebiblioteken/issues)
-- [Documentation](https://github.com/gyran/hacs_helgebiblioteken)
+- [Issue Tracker](https://github.com/Gyran/hacs_helgebiblioteken/issues)
+- [Documentation](https://github.com/Gyran/hacs_helgebiblioteken)
 
 ## Brand & logo
 
