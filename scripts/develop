@@ -1,20 +1,11 @@
 #!/usr/bin/env bash
-
-set -e
-
+# Run Home Assistant with this integration on http://localhost:8123
+set -euo pipefail
 cd "$(dirname "$0")/.."
-
-# Create config dir if not present
-if [[ ! -d "${PWD}/config" ]]; then
-    mkdir -p "${PWD}/config"
-    hass --config "${PWD}/config" --script ensure_config
-fi
-
-# Set the path to custom_components
-## This let's us have the structure we want <root>/custom_components/hacs_helgebiblioteken
-## while at the same time have Home Assistant configuration inside <root>/config
-## without resulting to symlinks.
-export PYTHONPATH="${PYTHONPATH}:${PWD}/custom_components"
-
-# Start Home Assistant
-hass --config "${PWD}/config" --debug
+[[ -d .venv-ha ]] || { echo "Run scripts/setup first." >&2; exit 1; }
+# shellcheck disable=SC1091
+source .venv-ha/bin/activate
+mkdir -p config
+[[ -e config/custom_components ]] || ln -sfn ../custom_components config/custom_components
+[[ -f config/.storage/core.config_entries ]] || hass --config "${PWD}/config" --script ensure_config
+exec hass --config "${PWD}/config" --debug

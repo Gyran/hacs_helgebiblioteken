@@ -1,21 +1,25 @@
 # artifacts
-__pycache__
+__pycache__/
 .pytest*
 *.egg-info
 */build/*
 */dist/*
-
+dist/
+build/
 
 # misc
 .env
+.env.*
+!.env.example
 .coverage
 .vscode
 coverage.xml
 .ruff_cache
-.venv
+.mypy_cache/
+.venv*/
+.DS_Store
 
-
-# Home Assistant configuration
+# Home Assistant configuration (local state)
 config/*
 !config/configuration.yaml
 config.bak-*/

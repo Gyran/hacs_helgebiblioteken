@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Two steps, so it works with a protected main:
+#   bin/release 0.3.0        bump manifest on branch release-0.3.0, run tests, push, open a PR
+#   (merge the PR)
+#   bin/release --tag 0.3.0  tag the merged main (no "v" prefix) and push the tag
+# The Release workflow then publishes the GitHub release for the tag.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+manifest="custom_components/helgebiblioteken/manifest.json"
+tag_mode=0
+if [[ "${1:-}" == "--tag" ]]; then tag_mode=1; shift; fi
+version="${1:-}"
+if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "usage: bin/release X.Y.Z | bin/release --tag X.Y.Z" >&2; exit 1
+fi
+[ -z "$(git status --porcelain)" ] || { echo "Working tree is not clean." >&2; exit 1; }
+[ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "Run from main." >&2; exit 1; }
+if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+  echo "Tag $version already exists." >&2; exit 1
+fi
+git fetch --quiet origin main
+
+if [[ $tag_mode == 1 ]]; then
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
+    || { echo "main is not up to date with origin/main; pull first." >&2; exit 1; }
+  current=$(python3 -c "import json; print(json.load(open('$manifest'))['version'])")
+  [ "$current" = "$version" ] \
+    || { echo "manifest says $current, not $version. Merge the release PR first." >&2; exit 1; }
+  git tag "$version"
+  git push origin "$version"
+  echo "Pushed tag $version. The Release workflow publishes it on GitHub."
+  exit 0
+fi
+
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
+  || { echo "main is not up to date with origin/main; pull first." >&2; exit 1; }
+branch="release-$version"
+git switch -c "$branch"
+
+python3 - "$version" "$manifest" <<'PY'
+import json, re, sys
+version, path = sys.argv[1:3]
+text = open(path).read()
+text = re.sub(r'("version":\s*")[^"]+(")', rf"\g<1>{version}\g<2>", text, count=1)
+json.loads(text)
+open(path, "w").write(text)
+PY
+
+scripts/test -q
+
+git add "$manifest"
+git commit -m "Release $version"
+git push -u origin "$branch"
+gh pr create --base main --title "Release $version" --body "Bumps the manifest to $version. After merging: bin/release --tag $version"
+echo "Merge the PR, then run: git switch main && git pull && bin/release --tag $version"
