@@ -11,7 +11,6 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .api import (
     HelgebibliotekenApiClientAuthenticationError,
     HelgebibliotekenApiClientError,
-    HelgebibliotekenApiClientSessionExpiredError,
 )
 
 if TYPE_CHECKING:
@@ -19,7 +18,7 @@ if TYPE_CHECKING:
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
-class HelgebibliotekenDataUpdateCoordinator(DataUpdateCoordinator):
+class HelgebibliotekenDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching data from the API."""
 
     config_entry: HelgebibliotekenConfigEntry
@@ -29,14 +28,12 @@ class HelgebibliotekenDataUpdateCoordinator(DataUpdateCoordinator):
         super().__init__(*args, **kwargs)
         self._last_update_time: datetime | None = None
 
-    async def _async_update_data(self) -> Any:
+    async def _async_update_data(self) -> dict[str, Any]:
         """Update data via library."""
         try:
             data = await self.config_entry.runtime_data.client.async_get_data()
         except HelgebibliotekenApiClientAuthenticationError as exception:
             raise ConfigEntryAuthFailed(exception) from exception
-        except HelgebibliotekenApiClientSessionExpiredError as exception:
-            raise UpdateFailed(exception) from exception
         except HelgebibliotekenApiClientError as exception:
             raise UpdateFailed(exception) from exception
         else:

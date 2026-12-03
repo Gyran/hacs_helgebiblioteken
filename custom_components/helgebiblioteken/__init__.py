@@ -2,7 +2,7 @@
 Custom integration to integrate helgebiblioteken with Home Assistant.
 
 For more details about this integration, please refer to
-https://github.com/gyran/hacs_helgebiblioteken
+https://github.com/Gyran/hacs_helgebiblioteken
 """
 
 from __future__ import annotations
@@ -181,10 +181,10 @@ async def async_setup_entry(
     coordinator = HelgebibliotekenDataUpdateCoordinator(
         hass=hass,
         logger=LOGGER,
+        config_entry=entry,
         name=DOMAIN,
         update_interval=timedelta(hours=1),
     )
-    coordinator.config_entry = entry
     # Use ThreadedResolver to avoid aiodns/pycares compatibility issues.
     connector = aiohttp.TCPConnector(resolver=ThreadedResolver())
     session = aiohttp.ClientSession(

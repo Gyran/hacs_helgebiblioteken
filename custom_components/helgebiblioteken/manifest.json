@@ -9,15 +9,18 @@
     "@gyran"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "dependencies": [
     "frontend",
     "http",
     "lovelace"
   ],
-  "documentation": "https://github.com/gyran/hacs_helgebiblioteken",
+  "documentation": "https://github.com/Gyran/hacs_helgebiblioteken",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/gyran/hacs_helgebiblioteken/issues",
+  "issue_tracker": "https://github.com/Gyran/hacs_helgebiblioteken/issues",
   "requirements": [
     "beautifulsoup4>=4.15.0"
   ],
