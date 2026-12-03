@@ -50,7 +50,7 @@ LAST_UPDATE_DESCRIPTION = SensorEntityDescription(
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,  # noqa: ARG001 Unused function argument: `hass`
+    hass: HomeAssistant,
     entry: HelgebibliotekenConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:

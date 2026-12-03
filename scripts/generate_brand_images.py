@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Download official HelGe-biblioteken brand assets and build Home Assistant brand images.
+"""
+Build Home Assistant brand images from official HelGe-biblioteken assets.
 
 Source: Axiell CDN (the same files served by helgebiblioteken.se).
 
@@ -48,6 +49,7 @@ def _download(url: str) -> bytes:
 
 
 def main() -> None:
+    """Download the source assets and write every brand image."""
     try:
         from PIL import Image  # noqa: PLC0415
     except ImportError:
@@ -57,17 +59,17 @@ def main() -> None:
     BRAND.mkdir(parents=True, exist_ok=True)
     lanczos = Image.Resampling.LANCZOS
 
-    def trim(im: "Image.Image") -> "Image.Image":
+    def trim(im: Image.Image) -> Image.Image:
         bbox = im.split()[3].getbbox()
         return im.crop(bbox) if bbox else im
 
-    def recolor(im: "Image.Image", rgb: tuple[int, int, int]) -> "Image.Image":
+    def recolor(im: Image.Image, rgb: tuple[int, int, int]) -> Image.Image:
         """Replace RGB while keeping the original alpha (for solid-colour marks)."""
         solid = Image.new("RGBA", im.size, (*rgb, 0))
         solid.putalpha(im.split()[3])
         return solid
 
-    def swap_near_black(im: "Image.Image", rgb: tuple[int, int, int]) -> "Image.Image":
+    def swap_near_black(im: Image.Image, rgb: tuple[int, int, int]) -> Image.Image:
         out = im.copy()
         px = out.load()
         w, h = out.size
@@ -78,12 +80,12 @@ def main() -> None:
                     px[x, y] = (*rgb, a)
         return out
 
-    def save(im: "Image.Image", name: str) -> None:
+    def save(im: Image.Image, name: str) -> None:
         path = BRAND / name
         im.save(path, "PNG", optimize=True)
-        print(f"Wrote {path.relative_to(REPO)} ({im.size[0]}x{im.size[1]})")
+        print(f"Wrote {path.relative_to(REPO)} ({im.size[0]}x{im.size[1]})")  # noqa: T201
 
-    def by_height(im: "Image.Image", height: int) -> "Image.Image":
+    def by_height(im: Image.Image, height: int) -> Image.Image:
         width = round(im.size[0] * height / im.size[1])
         return im.resize((width, height), lanczos)
 
