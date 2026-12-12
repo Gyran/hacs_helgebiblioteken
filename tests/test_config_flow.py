@@ -13,6 +13,7 @@ from custom_components.helgebiblioteken.api import (
     HelgebibliotekenApiClientAuthenticationError,
     HelgebibliotekenApiClientCommunicationError,
     HelgebibliotekenApiClientError,
+    HelgebibliotekenApiClientLoginFailedError,
 )
 from custom_components.helgebiblioteken.const import DOMAIN
 
@@ -62,6 +63,7 @@ async def test_user_flow_invalid_personnummer(hass: HomeAssistant, mock_api) -> 
     ("error", "expected"),
     [
         (HelgebibliotekenApiClientAuthenticationError("bad pin"), "auth"),
+        (HelgebibliotekenApiClientLoginFailedError("not logged in"), "auth"),
         (HelgebibliotekenApiClientCommunicationError("timeout"), "connection"),
         (HelgebibliotekenApiClientError("boom"), "unknown"),
     ],

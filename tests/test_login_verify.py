@@ -7,7 +7,7 @@ import pytest
 from custom_components.helgebiblioteken.api import (
     HelgebibliotekenApiClient,
     HelgebibliotekenApiClientAuthenticationError,
-    HelgebibliotekenApiClientSessionExpiredError,
+    HelgebibliotekenApiClientLoginFailedError,
 )
 
 SUCCESS_URL = (
@@ -80,7 +80,7 @@ def test_visible_pin_error_is_auth_failure() -> None:
 
 def test_login_page_without_credential_text_is_not_auth_failure() -> None:
     client = _client()
-    with pytest.raises(HelgebibliotekenApiClientSessionExpiredError):
+    with pytest.raises(HelgebibliotekenApiClientLoginFailedError):
         client._verify_login_success(LOGIN_HTML_NO_CREDENTIAL_ERROR, LOGIN_PAGE_URL)
     assert client._logged_in is False
 
@@ -97,9 +97,26 @@ def test_patron_greeting_is_login_success() -> None:
     assert client._logged_in is True
 
 
-def test_arena_not_logged_in_phrase_is_auth_failure() -> None:
+def test_arena_not_logged_in_phrase_alone_is_not_auth_failure() -> None:
+    """Arena's generic rejection also appears for correct credentials."""
     client = _client()
     html = "<html><body>Du blev inte inloggad</body></html>"
-    with pytest.raises(HelgebibliotekenApiClientAuthenticationError, match="Invalid"):
+    with pytest.raises(HelgebibliotekenApiClientLoginFailedError):
         client._verify_login_success(html, "https://www.helgebiblioteken.se/start")
     assert client._logged_in is False
+
+
+def test_not_logged_in_with_credential_message_is_auth_failure() -> None:
+    client = _client()
+    html = """
+    <html><body>
+      <div id="patronLogin_WAR_arenaportlet">
+        <form>
+          <span>Du blev inte inloggad. Felaktigt personnummer eller PIN.</span>
+          <input name="openTextUsername" type="text">
+        </form>
+      </div>
+    </body></html>
+    """
+    with pytest.raises(HelgebibliotekenApiClientAuthenticationError, match="Invalid"):
+        client._verify_login_success(html, LOGIN_PAGE_URL)
