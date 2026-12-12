@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 import socket
+import time
 from collections import defaultdict
 from datetime import UTC, date, datetime
 from http import HTTPStatus
@@ -24,6 +25,11 @@ MAX_REDIRECTS = 20
 MAX_LOAN_PAGES = 20  # Safety limit when following pagination
 MAX_RESERVATION_PAGES = 20  # Safety limit when following pagination
 OVERVIEW_PATH = "/protected/my-account/overview"
+# Login rejections without a credential message, in a row, before reauth.
+MAX_CONSECUTIVE_LOGIN_FAILURES = 3
+# Arena drops idle sessions well before the hourly poll. Past this idle time,
+# log in again instead of loading an overview page that will say "not logged in".
+SESSION_IDLE_TIMEOUT = 20 * 60
 _RENEW_SUCCESS_PHRASES = (
     "omlånad",
     "har lånats om",
@@ -62,6 +68,17 @@ class HelgebibliotekenApiClientSessionExpiredError(
     HelgebibliotekenApiClientError,
 ):
     """Exception to indicate the portal session expired."""
+
+
+class HelgebibliotekenApiClientLoginFailedError(
+    HelgebibliotekenApiClientError,
+):
+    """
+    Arena rejected a login without saying the credentials are wrong.
+
+    Usually transient (portal hiccup, lost session cookie). Only becomes an
+    authentication error after MAX_CONSECUTIVE_LOGIN_FAILURES in a row.
+    """
 
 
 class HelgebibliotekenApiClientLoanNotRenewableError(
@@ -202,6 +219,8 @@ class HelgebibliotekenApiClient:
         self._password = password  # PIN
         self._session = session
         self._logged_in = False
+        self._last_activity: float | None = None
+        self._consecutive_login_failures = 0
         # One portal session per client: polls and renewals must not interleave,
         # since login clears the cookie jar.
         self._lock = asyncio.Lock()
@@ -261,13 +280,59 @@ class HelgebibliotekenApiClient:
         msg = "Too many redirects"
         raise HelgebibliotekenApiClientCommunicationError(msg)
 
-    async def async_login(self) -> None:  # noqa: PLR0912, PLR0915
-        """Login to HelGe-biblioteken."""
-        # Never log credential values (username/password) in debug output.
-        if self._logged_in:
-            _LOGGER.debug("Already logged in, skipping login")
-            return
+    def _mark_active(self) -> None:
+        """Record that the portal just served a logged-in page."""
+        self._last_activity = time.monotonic()
 
+    def _session_probably_expired(self) -> bool:
+        """Return True when the session has been idle longer than Arena keeps it."""
+        return (
+            self._last_activity is None
+            or time.monotonic() - self._last_activity > SESSION_IDLE_TIMEOUT
+        )
+
+    async def async_login(self) -> None:
+        """
+        Log in unless a recent session can be reused.
+
+        A credential message from Arena raises an authentication error at once.
+        Other rejections raise HelgebibliotekenApiClientLoginFailedError, and
+        become an authentication error only after several in a row.
+        """
+        if self._logged_in and not self._session_probably_expired():
+            _LOGGER.debug("Reusing existing session")
+            return
+        if self._logged_in:
+            _LOGGER.debug("Session idle too long, logging in again")
+            self._logged_in = False
+
+        try:
+            await self._async_login()
+        except HelgebibliotekenApiClientLoginFailedError as exception:
+            self._consecutive_login_failures += 1
+            if self._consecutive_login_failures >= MAX_CONSECUTIVE_LOGIN_FAILURES:
+                msg = (
+                    f"Login rejected {self._consecutive_login_failures} times "
+                    f"in a row - {exception}"
+                )
+                raise HelgebibliotekenApiClientAuthenticationError(msg) from exception
+            _LOGGER.warning(
+                "Login rejected (%d of %d before reauth): %s",
+                self._consecutive_login_failures,
+                MAX_CONSECUTIVE_LOGIN_FAILURES,
+                exception,
+            )
+            raise
+        except HelgebibliotekenApiClientError:
+            # A half-finished login (e.g. timeout on the verify step) is no session.
+            self._logged_in = False
+            raise
+        self._consecutive_login_failures = 0
+        self._mark_active()
+
+    async def _async_login(self) -> None:  # noqa: PLR0912, PLR0915
+        """Submit the login form and verify the session."""
+        # Never log credential values (username/password) in debug output.
         self._session.cookie_jar.clear()
         self._logged_in = False
         _LOGGER.debug("Starting login process")
@@ -413,21 +478,24 @@ class HelgebibliotekenApiClient:
                     "du har inte loggat in" in verify_html.lower()
                     or not is_logged_in_html(verify_html)
                 ):
-                    _LOGGER.error(
-                        "Login verification failed - cannot access protected page"
-                    )
                     self._logged_in = False
-                    msg = "Login failed - session not valid"
-                    raise HelgebibliotekenApiClientSessionExpiredError(msg)  # noqa: TRY301
+                    msg = "Login failed - session not valid after login"
+                    raise HelgebibliotekenApiClientLoginFailedError(msg)  # noqa: TRY301
                 _LOGGER.debug("Session verified - can access protected page")
 
                 _LOGGER.debug("Login successful")
 
         except (
             HelgebibliotekenApiClientAuthenticationError,
-            HelgebibliotekenApiClientSessionExpiredError,
+            HelgebibliotekenApiClientLoginFailedError,
         ):
+            self._logged_in = False
             raise
+        except HelgebibliotekenApiClientSessionExpiredError as exception:
+            # 401/403 while logging in: the portal refused the attempt, not the PIN.
+            self._logged_in = False
+            msg = f"Login failed - {exception}"
+            raise HelgebibliotekenApiClientLoginFailedError(msg) from exception
         except TimeoutError as exception:
             msg = f"Timeout error during login - {exception}"
             raise HelgebibliotekenApiClientCommunicationError(msg) from exception
@@ -657,11 +725,7 @@ class HelgebibliotekenApiClient:
             _LOGGER.debug("Login verified successfully - on protected page")
             return
 
-        if "du blev inte inloggad" in html.lower():
-            _LOGGER.error("Login failed: Arena reported the patron was not logged in")
-            msg = "Invalid credentials"
-            raise HelgebibliotekenApiClientAuthenticationError(msg)
-
+        # Only an explicit credential message means the PIN is wrong.
         visible = _visible_login_text(soup)
         for phrase in _CREDENTIAL_ERROR_PHRASES:
             if phrase in visible:
@@ -672,22 +736,20 @@ class HelgebibliotekenApiClient:
                 msg = "Invalid credentials"
                 raise HelgebibliotekenApiClientAuthenticationError(msg)
 
-        if _is_login_page_url(url_lower):
-            _LOGGER.error(
-                "Login failed - still on login page after submission. "
-                "Check if credentials are correct or if form fields are missing."
-            )
-            msg = "Login failed - still on login page"
-            raise HelgebibliotekenApiClientSessionExpiredError(msg)
+        # "Du blev inte inloggad" alone is Arena's generic rejection. It also
+        # shows up for correct credentials when the portal has a bad moment.
+        if "du blev inte inloggad" in html.lower():
+            msg = "Arena reported the patron was not logged in"
+            raise HelgebibliotekenApiClientLoginFailedError(msg)
 
-        _LOGGER.error(
-            "Login verification failed - response does not contain "
-            "expected login indicators"
-        )
+        if _is_login_page_url(url_lower):
+            msg = "Login failed - still on login page"
+            raise HelgebibliotekenApiClientLoginFailedError(msg)
+
         _LOGGER.debug("Final URL: %s", final_url)
         _LOGGER.debug("Response preview (first 500 chars): %s", html[:500])
         msg = "Login failed - unable to verify session"
-        raise HelgebibliotekenApiClientSessionExpiredError(msg)
+        raise HelgebibliotekenApiClientLoginFailedError(msg)
 
     @property
     def _overview_url(self) -> str:
@@ -708,14 +770,15 @@ class HelgebibliotekenApiClient:
             or "not logged in" in html_lower
             or not is_logged_in_html(html)
         ):
-            _LOGGER.warning("Session expired - not logged in on overview page")
+            _LOGGER.debug("Session expired - not logged in on overview page")
             self._logged_in = False
             _raise_session_expired()
+        self._mark_active()
 
     def _verify_portlet_logged_in(self, portlet: Any) -> None:
         """Raise if a portlet indicates the session expired."""
         if "du har inte loggat in" in portlet.get_text().lower():
-            _LOGGER.warning("Not logged in message found in portlet")
+            _LOGGER.debug("Not logged in message found in portlet")
             self._logged_in = False
             _raise_session_expired()
 
@@ -938,7 +1001,7 @@ class HelgebibliotekenApiClient:
 
             except HelgebibliotekenApiClientSessionExpiredError:
                 if attempt == 0:
-                    _LOGGER.warning(
+                    _LOGGER.debug(
                         "Session expired during account fetch, re-logging in and "
                         "retrying once"
                     )
@@ -1492,7 +1555,7 @@ class HelgebibliotekenApiClient:
                     result[bucket].append(loan_id)
             except HelgebibliotekenApiClientSessionExpiredError:
                 if attempt == 0:
-                    _LOGGER.warning(
+                    _LOGGER.debug(
                         "Session expired during renewal, re-logging in, retrying"
                     )
                     self._logged_in = False

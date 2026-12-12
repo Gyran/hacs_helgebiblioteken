@@ -16,6 +16,7 @@ from .api import (
     HelgebibliotekenApiClientAuthenticationError,
     HelgebibliotekenApiClientCommunicationError,
     HelgebibliotekenApiClientError,
+    HelgebibliotekenApiClientLoginFailedError,
 )
 from .const import DOMAIN, LOGGER, USER_AGENT
 
@@ -184,6 +185,12 @@ class HelgebibliotekenFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 password=password,
                 session=session,
             )
-            await client.async_login()
+            try:
+                await client.async_login()
+            except HelgebibliotekenApiClientLoginFailedError as exception:
+                # The user is here to retry, so a rejected login reads as bad
+                # credentials. Polling is more patient (see async_login).
+                msg = f"Login rejected - {exception}"
+                raise HelgebibliotekenApiClientAuthenticationError(msg) from exception
         finally:
             await session.close()
