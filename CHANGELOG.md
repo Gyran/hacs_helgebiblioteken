@@ -3,6 +3,10 @@
 Release notes for each version are also published on the
 [GitHub releases page](https://github.com/Gyran/hacs_helgebiblioteken/releases).
 
+## 0.7.4
+
+- The loans card now matches the reservations card: bold title, author, labeled due date and renewals left, and a highlighted "Försenad" badge on overdue loans.
+
 ## 0.7.3
 
 - A single rejected login no longer asks you to log in again. Only an explicit "wrong personnummer/PIN" message from Arena, or three rejected logins in a row, starts reauthentication. Other failures retry at the next refresh.
