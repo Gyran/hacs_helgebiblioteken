@@ -176,6 +176,13 @@ class HelgebibliotekenLoansCard extends HTMLElement {
     });
   }
 
+  _renderLoanLine(label, value) {
+    if (value === '' || value === null || value === undefined) {
+      return '';
+    }
+    return `<div class="loan-line"><span class="label">${this.escapeHtml(label)}:</span> ${this.escapeHtml(String(value))}</div>`;
+  }
+
   updateCard() {
     if (!this._hass) {
       return;
@@ -230,28 +237,29 @@ class HelgebibliotekenLoansCard extends HTMLElement {
       loans.forEach((loan) => {
         const loanTitle = loan.title || 'Unknown Title';
         const loanId = loan.loan_id ? String(loan.loan_id) : '';
-        const dueDate = loan.due_date;
-        const expiryHtml = dueDate
-          ? `<span class="loan-expiry">Expires: ${this.escapeHtml(dueDate)}</span>`
-          : '';
+        const author = loan.author || '';
+        const dueDate = loan.due_date || '';
         const canRenew = loan.can_renew !== false && !!loanId && loan.renewal_count !== 0;
         const isRenewingThis = loanId && this._renewingLoanId === loanId;
-        const renewalsLeft = Number.isInteger(loan.renewal_count)
-          ? `<span class="loan-renewal-count">Omlån kvar: ${loan.renewal_count}</span>`
-          : '';
+        const renewalsLeft = Number.isInteger(loan.renewal_count) ? loan.renewal_count : '';
+        const overdue = loan.overdue === true;
+        const overdueBadge = overdue ? '<span class="badge overdue">Försenad</span>' : '';
         loansHtml += `
-          <li class="loan-item">
+          <li class="loan-item ${overdue ? 'is-overdue' : ''}">
             <div class="loan-main">
-              <span class="loan-title">${this.escapeHtml(loanTitle)}</span>
-              ${expiryHtml ? `<br>${expiryHtml}` : ''}
-              ${renewalsLeft ? `<br>${renewalsLeft}` : ''}
+              <div class="title-row">
+                <span class="loan-title">${this.escapeHtml(loanTitle)}</span>
+                ${overdueBadge}
+              </div>
+              ${author ? `<div class="loan-author">${this.escapeHtml(author)}</div>` : ''}
+              ${this._renderLoanLine('Går ut', dueDate)}
+              ${this._renderLoanLine('Omlån kvar', renewalsLeft)}
             </div>
             <button
               class="renew-btn"
               data-loan-id="${this.escapeHtml(loanId)}"
               ${!canRenew || this._isBusy() ? 'disabled' : ''}
             >${isRenewingThis ? 'Lånar om…' : 'Låna om'}</button>
-          </li>
         `;
       });
       loansHtml += '</ul>';
@@ -299,7 +307,7 @@ class HelgebibliotekenLoansCard extends HTMLElement {
           margin: 0;
         }
         .loan-item {
-          padding: 8px 0;
+          padding: 10px 0;
           border-bottom: 1px solid var(--divider-color, #e0e0e0);
           color: var(--primary-text-color, #212121);
           font-size: 14px;
@@ -308,16 +316,45 @@ class HelgebibliotekenLoansCard extends HTMLElement {
           align-items: flex-start;
           gap: 10px;
         }
-        .loan-expiry {
-          font-size: 12px;
-          color: var(--secondary-text-color, #757575);
-        }
-        .loan-renewal-count {
-          font-size: 12px;
-          color: var(--secondary-text-color, #757575);
-        }
         .loan-main {
           min-width: 0;
+        }
+        .title-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .loan-title {
+          font-weight: 600;
+        }
+        .loan-author {
+          margin-top: 2px;
+          color: var(--secondary-text-color, #757575);
+          font-size: 13px;
+        }
+        .loan-line {
+          margin-top: 4px;
+          font-size: 13px;
+        }
+        .loan-line .label {
+          color: var(--secondary-text-color, #757575);
+        }
+        .is-overdue {
+          background: color-mix(in srgb, var(--error-color, #f44336) 10%, transparent);
+          border-radius: 6px;
+          padding: 10px;
+          margin: 6px 0;
+        }
+        .badge {
+          font-size: 11px;
+          padding: 2px 8px;
+          border-radius: 999px;
+          color: white;
+          white-space: nowrap;
+        }
+        .badge.overdue {
+          background: var(--error-color, #f44336);
         }
         .renew-btn, .renew-due-soon-btn {
           border: 1px solid var(--divider-color, #e0e0e0);
